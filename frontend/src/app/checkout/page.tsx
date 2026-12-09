@@ -11,8 +11,14 @@ import { ShoppingCart, AlertCircle, CreditCard } from 'lucide-react';
 import { loadStripe } from '@stripe/stripe-js';
 import { Elements, CardElement, useStripe, useElements } from '@stripe/react-stripe-js';
 
+// Test keys (pk_test_) only, unless live payments were switched on on purpose;
+// anything else shows the mock checkout. Mirrors the backend's PAYMENTS_LIVE.
 const rawStripeKey = process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY || '';
-const stripeKey = rawStripeKey.startsWith('pk_') ? rawStripeKey : '';
+const paymentsLive = process.env.NEXT_PUBLIC_PAYMENTS_LIVE === 'true';
+const stripeKey =
+  rawStripeKey.startsWith('pk_test_') || (paymentsLive && rawStripeKey.startsWith('pk_live_'))
+    ? rawStripeKey
+    : '';
 const stripePromise = stripeKey ? loadStripe(stripeKey) : null;
 
 const formatPrice = (amount: number): string => {

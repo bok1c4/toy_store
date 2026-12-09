@@ -27,6 +27,10 @@ type Config struct {
 	StripeSecretKey     string
 	StripeWebhookSecret string
 
+	// PaymentsLive allows a live Stripe key (sk_live_). Without it only test
+	// keys are used, and a live key falls back to mock payments.
+	PaymentsLive bool
+
 	// App
 	Environment string
 	LogLevel    string
@@ -43,6 +47,7 @@ func Load() (*Config, error) {
 		StripeWebhookSecret: getEnv("STRIPE_WEBHOOK_SECRET", ""),
 		Environment:         getEnv("ENVIRONMENT", "development"),
 		LogLevel:            getEnv("LOG_LEVEL", "info"),
+		PaymentsLive:        os.Getenv("PAYMENTS_LIVE") == "true",
 	}
 
 	// Parse JWT TTLs
