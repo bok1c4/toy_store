@@ -84,8 +84,8 @@ against the API's host.
 | Method | Path | Body / query | Notes |
 |---|---|---|---|
 | POST | `` | `shipping_address`, `simulate_failure` (optional) | Mock payment. With `simulate_failure: true` it returns 402 `PAYMENT_FAILED`; otherwise it creates the order. The frontend uses this route when no Stripe publishable key is set. |
-| POST | `/intent` | — | Creates a Stripe PaymentIntent for the cart total, in RSD × 100. Returns `client_secret`, `payment_intent_id` and `total_amount`. |
-| POST | `/confirm` | `payment_intent_id`, `shipping_address` | Creates the order if Stripe reports the PaymentIntent as `succeeded`. Without a Stripe secret key, the check always passes. |
+| POST | `/intent` | — | Creates a Stripe PaymentIntent for the cart total, in RSD × 100. Returns `client_secret`, `payment_intent_id` and `total_amount`. 409 `STRIPE_DISABLED` in mock mode. |
+| POST | `/confirm` | `payment_intent_id`, `shipping_address` | Creates the order if Stripe reports the PaymentIntent as `succeeded`. In mock mode (no test key, or a live key without `PAYMENTS_LIVE=true`), the check always passes. |
 | GET | `/simulate` | `amount`, `fail` | Returns a mock payment result. Creates nothing. |
 
 Both order-creating routes run one transaction: they insert the order, insert
@@ -97,7 +97,7 @@ profile.
 
 | Method | Path | Auth | Notes |
 |---|---|---|---|
-| POST | `/api/webhook/stripe` | Stripe signature | Needs a `Stripe-Signature` header. The signature is verified only when both `STRIPE_SECRET_KEY` and `STRIPE_WEBHOOK_SECRET` are set. Logs `payment_intent.succeeded` and `payment_intent.payment_failed` and changes no data. Returns 200 for any event that parses. |
+| POST | `/api/webhook/stripe` | Stripe signature | Needs a `Stripe-Signature` header. The signature is verified only when Stripe is enabled and `STRIPE_WEBHOOK_SECRET` is set. Logs `payment_intent.succeeded` and `payment_intent.payment_failed` and changes no data. Returns 200 for any event that parses. |
 
 ## Admin: `/api/admin` (admin)
 

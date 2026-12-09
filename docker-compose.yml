@@ -38,6 +38,7 @@ services:
       EXTERNAL_API_URL: ${EXTERNAL_API_URL}
       STRIPE_SECRET_KEY: ${STRIPE_SECRET_KEY}
       STRIPE_WEBHOOK_SECRET: ${STRIPE_WEBHOOK_SECRET}
+      PAYMENTS_LIVE: ${PAYMENTS_LIVE:-false}
       ENVIRONMENT: ${ENVIRONMENT}
       LOG_LEVEL: ${LOG_LEVEL}
     depends_on:
@@ -59,6 +60,7 @@ services:
     environment:
       NEXT_PUBLIC_API_URL: /api
       NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY: ${NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY}
+      NEXT_PUBLIC_PAYMENTS_LIVE: ${PAYMENTS_LIVE:-false}
     depends_on:
       backend:
         condition: service_healthy

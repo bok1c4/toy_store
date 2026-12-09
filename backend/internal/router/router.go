@@ -119,7 +119,7 @@ func New() *gin.Engine {
 
 	// Order and Checkout routes
 	orderRepo := repository.NewOrderRepository(db)
-	paymentService := services.NewPaymentService(cfg.StripeSecretKey, cfg.StripeWebhookSecret)
+	paymentService := services.NewPaymentService(cfg.StripeSecretKey, cfg.StripeWebhookSecret, cfg.PaymentsLive)
 	orderService := services.NewOrderService(orderRepo, cartRepo, userRepo, paymentService)
 	orderHandler := handlers.NewOrderHandler(orderService)
 	webhookHandler := handlers.NewWebhookHandler(paymentService)

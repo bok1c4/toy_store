@@ -100,6 +100,10 @@ func (h *OrderHandler) CreatePaymentIntent(c *gin.Context) {
 			c.JSON(http.StatusBadRequest, gin.H{"error": "cart is empty", "code": "EMPTY_CART"})
 			return
 		}
+		if errors.Is(err, services.ErrStripeDisabled) {
+			c.JSON(http.StatusConflict, gin.H{"error": "stripe payments are not enabled", "code": "STRIPE_DISABLED"})
+			return
+		}
 		log.Error().Err(err).Str("user_id", userID.(string)).Msg("failed to create payment intent")
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to create payment intent", "code": "INTERNAL_ERROR"})
 		return

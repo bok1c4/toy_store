@@ -2,6 +2,7 @@ package services
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"math/rand"
 	"strings"
@@ -21,13 +22,37 @@ type PaymentService struct {
 	useStripe           bool
 }
 
-// NewPaymentService creates a new payment service.
-// Stripe mode is enabled when the secret key looks like a real key (starts with "sk_").
-func NewPaymentService(stripeSecretKey, stripeWebhookSecret string) *PaymentService {
-	useStripe := strings.HasPrefix(stripeSecretKey, "sk_")
-	if useStripe {
-		log.Info().Msg("Stripe mode enabled — real payments via PaymentIntent flow")
-	} else {
+// ErrStripeDisabled is returned when a Stripe call is made in mock mode.
+var ErrStripeDisabled = errors.New("stripe payments are not enabled")
+
+// stripeModeFor reports whether the Stripe flow is used for a secret key.
+// Test keys (sk_test_) always are: Stripe's test mode moves no money. A live
+// key (sk_live_) is used only when paymentsLive is true, so a test deployment
+// can never charge a real card. Anything else (empty, a placeholder) means mock
+// mode.
+func stripeModeFor(stripeSecretKey string, paymentsLive bool) bool {
+	switch {
+	case strings.HasPrefix(stripeSecretKey, "sk_test_"):
+		return true
+	case strings.HasPrefix(stripeSecretKey, "sk_live_"):
+		return paymentsLive
+	default:
+		return false
+	}
+}
+
+// NewPaymentService creates a new payment service. See stripeModeFor for
+// when the Stripe flow is used instead of the mock payment.
+func NewPaymentService(stripeSecretKey, stripeWebhookSecret string, paymentsLive bool) *PaymentService {
+	useStripe := stripeModeFor(stripeSecretKey, paymentsLive)
+	switch {
+	case useStripe && strings.HasPrefix(stripeSecretKey, "sk_live_"):
+		log.Warn().Msg("Stripe LIVE mode enabled (PAYMENTS_LIVE=true) — real cards are charged")
+	case useStripe:
+		log.Info().Msg("Stripe test mode enabled — PaymentIntent flow with test cards, no real charges")
+	case strings.HasPrefix(stripeSecretKey, "sk_live_"):
+		log.Warn().Msg("Live Stripe key ignored because PAYMENTS_LIVE is not true — mock payment mode active")
+	default:
 		log.Info().Msg("Stripe not configured — mock payment mode active")
 	}
 	return &PaymentService{
@@ -78,6 +103,9 @@ func (s *PaymentService) processMockPayment(ctx context.Context, amount float64,
 // CreatePaymentIntent creates a Stripe PaymentIntent and returns (clientSecret, paymentIntentID, error).
 // Only valid when Stripe is configured.
 func (s *PaymentService) CreatePaymentIntent(ctx context.Context, amount float64) (string, string, error) {
+	if !s.useStripe {
+		return "", "", ErrStripeDisabled
+	}
 	stripe.Key = s.stripeSecretKey
 	// amount is in RSD (whole dinars); Stripe expects the smallest unit (para = 1/100 RSD)
 	params := &stripe.PaymentIntentParams{

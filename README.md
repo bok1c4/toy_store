@@ -67,7 +67,7 @@ flowchart LR
 | PostgreSQL | [`backend/migrations/`](backend/migrations/) | Five tables: `users`, `orders`, `order_items`, `cart_items` and `wishlist_items`. Toys are not stored. Schema and seed data: [docs/DATABASE.md](docs/DATABASE.md). |
 | Redis | [`internal/services/toy_service.go`](backend/internal/services/toy_service.go), [`auth_service.go`](backend/internal/services/auth_service.go) | Two jobs: a cache in front of the catalogue API, and the list of refresh tokens that are still valid. Password-protected (`--requirepass`). |
 | Catalogue API | `EXTERNAL_API_URL`, default `https://toy.pequla.com/api` | `/toy`, `/toy/:id`, `/toy/permalink/:slug`, `/age-group` and `/type`. The backend is the only caller of the API. Toy images (`/img/…`) are fetched by Next.js's image optimizer in the frontend container (`next.config.js` `remotePatterns`); the search box's `<img>` loads them directly in the browser. |
-| Stripe | [`internal/services/payment_service.go`](backend/internal/services/payment_service.go), [`frontend/src/app/checkout/page.tsx`](frontend/src/app/checkout/page.tsx) | Used only when `STRIPE_SECRET_KEY` starts with `sk_`. The publishable key must start with `pk_`. |
+| Stripe | [`internal/services/payment_service.go`](backend/internal/services/payment_service.go), [`frontend/src/app/checkout/page.tsx`](frontend/src/app/checkout/page.tsx) | Test mode by default: used only when `STRIPE_SECRET_KEY` starts with `sk_test_` and the publishable key with `pk_test_`. Live keys (`sk_live_`, `pk_live_`) are ignored unless `PAYMENTS_LIVE=true`. |
 
 Every route, with its auth and body, is listed in [docs/API.md](docs/API.md).
 
@@ -100,7 +100,7 @@ sequenceDiagram
 ```
 
 The card number goes from Stripe.js to Stripe and never reaches the backend.
-Without a `pk_` publishable key, the checkout page shows a mock form instead.
+Without a `pk_test_` publishable key (or a `pk_live_` one with `PAYMENTS_LIVE=true`), the checkout page shows a mock form instead.
 That form posts to `POST /api/checkout`, which simulates the payment (it can
 be told to fail) and then runs the same transaction.
 
@@ -134,7 +134,7 @@ warning, so the request still succeeds.
 - **The backend is the only client of the catalogue API.** The old README gives three reasons: the browser never calls the external API directly, one Redis cache serves every user, and errors are turned into one set of messages in one place.
 - **Orders copy what was bought.** `cart_items` and `order_items` store the toy's name, image and price at that moment. The API is not under the project's control, so prices can change and toys can disappear; the order history still shows what was paid.
 - **Short access tokens, rotating refresh tokens in Redis.** A JWT cannot be revoked by itself. Keeping refresh tokens in Redis makes logout and rotation real, at the cost of one Redis lookup per refresh.
-- **Stripe is optional.** `NewPaymentService` turns Stripe on only for a key that starts with `sk_`, and the checkout page only for a key that starts with `pk_`. Anything else falls back to the mock payment, so the project runs with no Stripe account *(inferred: so the course reviewer can run it with `.env.example` alone)*.
+- **Stripe is optional, and test mode by default.** `NewPaymentService` turns Stripe on only for a test key (`sk_test_`), and the checkout page only for `pk_test_`. A live key is used only with `PAYMENTS_LIVE=true`, so a test deployment cannot charge a real card. Anything else falls back to the mock payment, so the project runs with no Stripe account *(inferred: so the course reviewer can run it with `.env.example` alone)*.
 - **Rate limits in Nginx.** The old README's reason is that Nginx rejects excess requests before they reach Go. Register and login also have an in-process limit of 10 a minute (`ulule/limiter`, memory store).
 - **Handler, service and repository layers.** Handlers touch HTTP, services hold the rules and return Go errors, and repositories hold the SQL. All SQL uses `$n` parameters.
 - **Migrations at startup.** The backend applies `backend/migrations/` with golang-migrate before serving, so a fresh volume is ready (with seed data) after one `docker-compose up`.
@@ -153,8 +153,9 @@ cp .env.example .env
 # Replace the three <generate …> placeholders in .env:
 #   DB_PASSWORD and REDIS_PASSWORD: openssl rand -hex 24
 #   JWT_SECRET:                     openssl rand -hex 32
-# Leave the Stripe keys as they are for mock payments, or put in your own
-# Stripe *test* keys (sk_test_…, pk_test_…).
+# Leave the Stripe keys empty for mock payments, or put in your own Stripe
+# *test* keys (sk_test_…, pk_test_…). Live keys are ignored unless
+# PAYMENTS_LIVE=true.
 docker-compose up --build
 ```
 
